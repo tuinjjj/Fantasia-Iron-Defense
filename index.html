@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#111923">
+<title>凡塔西亚：钢铁防线</title>
+<style>
+:root{color-scheme:dark;--gold:#e5bd72;--panel:#111b27eF;--line:#455568;--muted:#9eacba}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101923;color:#edf2f6;font-family:system-ui,"Microsoft YaHei",sans-serif;touch-action:manipulation}
+#game{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+.hud{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px;gap:10px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.brand,.stats,.bottom,.panel{background:var(--panel);border:1px solid #53627388;backdrop-filter:blur(10px);box-shadow:0 8px 28px #0005;border-radius:12px}
+.brand{padding:10px 13px;max-width:60%}.brand strong{display:block;color:var(--gold);font-size:15px;letter-spacing:1px}.brand small{color:var(--muted);font-size:10px}
+.stats{display:flex;gap:12px;padding:10px 12px;font-size:12px;flex-wrap:wrap;justify-content:flex-end}.stat b{color:var(--gold);font-size:15px;margin-left:4px}
+.bottom{pointer-events:auto;padding:9px;display:flex;gap:7px;align-items:stretch;overflow-x:auto;max-width:100%}
+button{font:inherit;color:#eef3f8;background:#263647;border:1px solid #647487;border-radius:9px;padding:9px 11px;white-space:nowrap;cursor:pointer}
+button:active{transform:scale(.97)}button.primary{background:#86683b;border-color:#d9b36d;color:#fff}button.selected{outline:2px solid var(--gold);background:#695332}
+button:disabled{opacity:.35}
+.panel{pointer-events:auto;position:absolute;left:12px;top:92px;padding:11px 13px;max-width:240px;font-size:12px;line-height:1.5;color:#dce5ec}
+#message{position:fixed;left:50%;top:24%;transform:translateX(-50%);background:#101a25eF;border:1px solid #b99458;border-radius:10px;padding:9px 14px;color:#ffe0a1;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+#overlay{position:fixed;inset:0;background:#07101bd9;display:flex;align-items:center;justify-content:center;padding:22px;z-index:5}
+.dialog{width:min(440px,100%);background:linear-gradient(145deg,#1c2a38,#101923);border:1px solid #8b744f;border-radius:18px;padding:22px;box-shadow:0 20px 70px #0009}
+.dialog h1{font-size:24px;color:var(--gold);margin:0 0 6px}.dialog p{color:#c0ccd6;line-height:1.7;font-size:13px}.dialog .sub{font-size:11px;color:#8fa0af;letter-spacing:2px}
+.dialog button{width:100%;margin-top:12px;padding:13px;font-weight:700}
+.hint{color:#a9b7c4;font-size:11px;margin-top:7px}
+@media(max-width:560px){.hud{padding:8px}.brand{padding:8px 10px}.brand strong{font-size:12px}.brand small{font-size:9px}.stats{gap:7px;padding:8px;font-size:10px}.stat b{font-size:13px}.bottom{padding:7px;gap:5px}.bottom button{font-size:11px;padding:8px}.panel{top:76px;left:8px;max-width:190px;font-size:10px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud">
+ <div class="top">
+  <div class="brand"><strong>FANTASIA · IRON DEFENSE</strong><small>凡塔西亚钢铁防线 / 边境防线 · 原型测试</small></div>
+  <div class="stats">
+   <div class="stat">资金<b id="money">600</b></div>
+   <div class="stat">基地<b id="base">20</b></div>
+   <div class="stat">波次<b id="wave">0/10</b></div>
+  </div>
+ </div>
+ <div class="panel" id="info">部署防御设施，阻止敌军抵达基地。<br>选择下方炮塔，再点击战场空地部署。</div>
+ <div class="bottom">
+  <button data-tower="mg">机枪阵地 · 100</button>
+  <button data-tower="gun">野战炮 · 250</button>
+  <button data-tower="at">反坦克炮 · 300</button>
+  <button data-tower="bunker">步兵碉堡 · 200</button>
+  <button id="start" class="primary">开始战斗</button>
+  <button id="speed">速度 ×1</button>
+ </div>
+</div>
+<div id="message"></div>
+<div id="overlay"><div class="dialog">
+ <div class="sub">PAGATE EMPIRE · BORDER COMMAND</div>
+ <h1>凡塔西亚：钢铁防线</h1>
+ <p>边境防线 / 第一作战区<br>帝国守军正在构筑防御阵地。部署炮塔，抵御逐波推进的敌军，保护后方基地。</p>
+ <p>操作：选择设施后点击草地部署。敌军沿道路推进，炮塔会自动攻击射程内目标。击败敌军可获得资金。</p>
+ <button id="enter" class="primary">进入战场</button>
+ <div class="hint">3D 网页原型 · 当前为玩法测试版本</div>
+ </div></div>
+<script type="module">
+import * as THREE from 'three';
+const root=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91a7a0);scene.fog=new THREE.Fog(0x91a7a0,30,75);
+const camera=new THREE.OrthographicCamera(-19,19,13,-13,.1,150);camera.position.set(24,28,24);camera.lookAt(0,0,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdce9e4,0x4b5547,2.1));
+const sun=new THREE.DirectionalLight(0xffe5bc,2.3);sun.position.set(-12,24,9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+const mat=(c,r=.9,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const groundMat=mat(0x65795f),roadMat=mat(0x9a927b),edgeMat=mat(0x50594e),sand=mat(0xb3a27f),dark=mat(0x28343a),steel=mat(0x687983,.55,.55),gold=mat(0xc59a55,.5,.4),red=mat(0x9d3d36),blue=mat(0x526b83),green=mat(0x405d4a);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(52,38),groundMat);ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const grid=new THREE.GridHelper(52,26,0x82907a,0x82907a);grid.position.y=.012;grid.material.transparent=true;grid.material.opacity=.16;scene.add(grid);
+const route=[[-23,-8],[-15,-8],[-10,-3],[-4,-3],[1,3],[9,3],[14,8],[22,8]];
+function road(points,width,color,y){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p[0],y,p[1])));const pts=curve.getPoints(100);const verts=[],idx=[];for(let i=0;i<pts.length;i++){const t=curve.getTangentAt(i/100);const n=new THREE.Vector3(-t.z,0,t.x).normalize().multiplyScalar(width/2);verts.push(pts[i].x+n.x,pts[i].y,pts[i].z+n.z,pts[i].x-n.x,pts[i].y,pts[i].z-n.z);if(i<pts.length-1){let a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:1,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh)}
+road(route,4.6,edgeMat,.025);road(route,4.1,roadMat,.04);
+const curve=new THREE.CatmullRomCurve3(route.map(p=>new THREE.Vector3(p[0],.08,p[1])));
+const decor=new THREE.Group();scene.add(decor);
+function tree(x,z,s=1){const g=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12*s,.18*s,.8*s,6),mat(0x554638));trunk.position.y=.4*s;g.add(trunk);const crown=new THREE.Mesh(new THREE.ConeGeometry(.65*s,1.5*s,7),mat(0x3d5945));crown.position.y=1.35*s;crown.castShadow=true;g.add(crown);g.position.set(x,0,z);decor.add(g)}
+for(let i=0;i<65;i++){const x=(Math.random()-.5)*48,z=(Math.random()-.5)*32;if(route.some(p=>Math.hypot(x-p[0],z-p[1])<4.3))continue;tree(x,z,.65+Math.random()*.65)}
+function rock(x,z,s){const o=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),sand);o.position.set(x,s*.45,z);o.rotation.set(Math.random(),Math.random(),Math.random());o.castShadow=true;decor.add(o)}
+for(let i=0;i<23;i++){let x=(Math.random()-.5)*44,z=(Math.random()-.5)*30;if(!route.some(p=>Math.hypot(x-p[0],z-p[1])<4))rock(x,z,.35+Math.random()*.65)}
+// Base compound
+const baseGroup=new THREE.Group();baseGroup.position.set(20,0,12);scene.add(baseGroup);
+const baseBuilding=new THREE.Mesh(new THREE.BoxGeometry(5,1.5,4),mat(0xc5c0a9));baseBuilding.position.y=.75;baseBuilding.castShadow=true;baseBuilding.receiveShadow=true;baseGroup.add(baseBuilding);
+const roof=new THREE.Mesh(new THREE.BoxGeometry(2.2,.25,2),red);roof.position.set(0,1.62,0);baseGroup.add(roof);
+const flagPole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,3,8),steel);flagPole.position.set(-2.4,2,0);baseGroup.add(flagPole);
+const flag=new THREE.Mesh(new THREE.BoxGeometry(1.3,.75,.04),blue);flag.position.set(-1.8,2.8,0);baseGroup.add(flag);
+function label(text,pos){const c=document.createElement('canvas');c.width=256;c.height=64;const ctx=c.getContext('2d');ctx.fillStyle='#101923dd';ctx.fillRect(0,0,256,64);ctx.fillStyle='#f2d49b';ctx.font='bold 26px sans-serif';ctx.textAlign='center';ctx.fillText(text,128,42);const tex=new THREE.CanvasTexture(c);const m=new THREE.Mesh(new THREE.PlaneGeometry(4,1),new THREE.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false}));m.position.copy(pos);m.rotation.x=-Math.PI/2;m.position.y=3;scene.add(m)}
+label('帝国前线基地',new THREE.Vector3(20,0,12));
+// tower build pads
+const pads=[];for(let z=-12;z<=12;z+=6)for(let x=-15;x<=15;x+=6){if(route.some(p=>Math.hypot(x-p[0],z-p[1])<4.1)||Math.hypot(x-20,z-12)<5)continue;const disc=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.35,.16,24),mat(0x9b9b83));disc.position.set(x,.1,z);disc.receiveShadow=true;scene.add(disc);pads.push({x,z,mesh:disc,used:false})}
+const towers=[],enemies=[],shots=[];let money=600,baseHp=20,wave=0,running=false,selected=null,speed=1,spawnLeft=0,spawnTimer=0,between=0,gameOver=false;
+const types={mg:{cost:100,range:8,damage:5,rate:.48,color:0x667b79,name:'机枪阵地'},gun:{cost:250,range:10,damage:22,rate:1.65,color:0x8d795b,name:'野战炮'},at:{cost:300,range:12,damage:42,rate:2.1,color:0x697b88,name:'反坦克炮'},bunker:{cost:200,range:6.5,damage:4,rate:.3,color:0x536b52,name:'步兵碉堡'}};
+function makeTower(type,x,z){const d=types[type],g=new THREE.Group();const base=new THREE.Mesh(new THREE.CylinderGeometry(.72,.9,.55,10),mat(d.color,.65,.35));base.position.y=.4;base.castShadow=true;g.add(base);const body=new THREE.Mesh(new THREE.BoxGeometry(type==='bunker'?1.45:1.05,.65,type==='bunker'?1.45:1.35),type==='bunker'?green:steel);body.position.y=.95;body.castShadow=true;g.add(body);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(type==='mg'?.09:.16,type==='mg'?.11:.2,type==='mg'?1.5:2.0,10),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(0,1.05,-.8);barrel.castShadow=true;g.add(barrel);if(type==='bunker'){const roof=new THREE.Mesh(new THREE.BoxGeometry(1.8,.3,1.8),green);roof.position.y=1.4;g.add(roof)}g.position.set(x,0,z);scene.add(g);return {type,x,z,group:g,barrel,cool:Math.random()*.3,range:d.range,damage:d.damage,rate:d.rate}}
+function makeEnemy(){const heavy=wave>=4&&Math.random()<.28;const scout=wave>=2&&Math.random()<.25;const g=new THREE.Group();let body;if(heavy){body=new THREE.Mesh(new THREE.BoxGeometry(1.6,.75,2.1),mat(0x59636a,.55,.5));body.position.y=.65;const turret=new THREE.Mesh(new THREE.CylinderGeometry(.42,.5,.35,10),steel);turret.position.y=1.1;g.add(turret);const barrel=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,1.2,8),dark);barrel.rotation.x=Math.PI/2;barrel.position.set(0,1.12,-.65);g.add(barrel)}else{body=new THREE.Mesh(new THREE.CapsuleGeometry(scout?.28:.38,.45,3,7),scout?blue:red);body.position.y=.62}body.castShadow=true;g.add(body);const hp=heavy?115:scout?30:48;const bar=new THREE.Mesh(new THREE.BoxGeometry(heavy?1.4:.9,.09,.08),mat(0x43c47a));bar.position.set(0,1.55,0);g.add(bar);g.position.copy(curve.getPointAt(0));scene.add(g);return {group:g,hp,max:hp,progress:0,speed:heavy?.035:scout?.095:.065,bar,heavy,dead:false}}
+function updateUI(){document.getElementById('money').textContent=money;document.getElementById('base').textContent=baseHp;document.getElementById('wave').textContent=wave+'/10';}
+function toast(t){const e=document.getElementById('message');e.textContent=t;e.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.opacity=0,1500)}
+document.querySelectorAll('[data-tower]').forEach(b=>b.onclick=()=>{selected=b.dataset.tower;document.querySelectorAll('[data-tower]').forEach(x=>x.classList.toggle('selected',x===b));document.getElementById('info').innerHTML=types[selected].name+'<br>造价：'+types[selected].cost+' · 射程：'+types[selected].range+'<br>点击战场上的空地部署。'});
+document.getElementById('speed').onclick=()=>{speed=speed===1?2:1;document.getElementById('speed').textContent='速度 ×'+speed};
+document.getElementById('start').onclick=()=>{if(gameOver)return;if(!running){running=true;startWave()}};
+function startWave(){if(wave>=10){running=false;toast('全部波次已守住！防线胜利');return}wave++;spawnLeft=wave===10?14:8+wave;spawnTimer=.2;document.getElementById('start').textContent='战斗进行中';updateUI();toast('第 '+wave+' 波敌军来袭！')}
+function spawn(){enemies.push(makeEnemy());spawnLeft--;spawnTimer=Math.max(.38,1.05-wave*.055)}
+function place(x,z){if(!selected){toast('请先选择一种防御设施');return}const d=types[selected];if(money<d.cost){toast('资金不足');return}if(route.some(p=>Math.hypot(x-p[0],z-p[1])<3.4)){toast('不能部署在道路上');return}if(towers.some(t=>Math.hypot(x-t.x,z-t.z)<2.1)){toast('阵地之间距离太近');return}money-=d.cost;towers.push(makeTower(selected,x,z));updateUI();toast(d.name+'部署完成')}
+const ray=new THREE.Raycaster(),pointer=new THREE.Vector2();renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(pointer,camera);const hits=ray.intersectObject(ground);if(hits.length){const p=hits[0].point;place(Math.round(p.x/3)*3,Math.round(p.z/3)*3)}});
+function shoot(t,e){const start=new THREE.Vector3(t.x,1.35,t.z);const end=e.group.position.clone();end.y=.7;const mesh=new THREE.Mesh(new THREE.SphereGeometry(t.type==='gun'?.18:.1,8,8),gold);mesh.position.copy(start);scene.add(mesh);shots.push({mesh,start,end,target:e,life:0,duration:t.type==='gun'?.28:.18,damage:t.damage})}
+function tick(dt){if(running&&!gameOver){if(spawnLeft>0){spawnTimer-=dt*speed;if(spawnTimer<=0)spawn()}else if(enemies.length===0){between+=dt*speed;if(between>2.2){between=0;if(wave>=10){running=false;toast('胜利！边境防线守住了');document.getElementById('start').textContent='战役完成'}else{document.getElementById('start').textContent='下一波';startWave()}}}}
+for(const e of [...enemies]){e.progress+=e.speed*dt*speed;const p=curve.getPointAt(Math.min(e.progress,1));e.group.position.copy(p);const tangent=curve.getTangentAt(Math.min(e.progress,1));e.group.rotation.y=Math.atan2(tangent.x,tangent.z);if(e.progress>=.995){scene.remove(e.group);enemies.splice(enemies.indexOf(e),1);baseHp=Math.max(0,baseHp-(e.heavy?3:1));updateUI();if(baseHp<=0){gameOver=true;running=false;toast('基地失守 · 防线崩溃');document.getElementById('start').textContent='重新部署'} }}
+for(const t of towers){t.cool-=dt*speed;if(t.cool<=0){let target=null,dist=Infinity;for(const e of enemies){const d=Math.hypot(e.group.position.x-t.x,e.group.position.z-t.z);if(d<t.range&&d<dist){target=e;dist=d}}if(target){shoot(t,target);t.cool=t.rate}}}
+for(const s of [...shots]){s.life+=dt*speed;const k=Math.min(1,s.life/s.duration);s.mesh.position.lerpVectors(s.start,s.end,k);s.mesh.position.y+=Math.sin(k*Math.PI)*1.4;if(k>=1){scene.remove(s.mesh);shots.splice(shots.indexOf(s),1);if(s.target&&!s.target.dead&&enemies.includes(s.target)){s.target.hp-=s.damage;s.target.bar.scale.x=Math.max(.01,s.target.hp/s.target.max);if(s.target.hp<=0){s.target.dead=true;scene.remove(s.target.group);enemies.splice(enemies.indexOf(s.target),1);money+=s.target.heavy?55:25;updateUI()}}}}
+}
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;tick(dt);renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);const a=innerWidth/innerHeight;camera.left=-13*a;camera.right=13*a;camera.top=13;camera.bottom=-13;camera.updateProjectionMatrix()});
+document.getElementById('enter').onclick=()=>document.getElementById('overlay').style.display='none';
+updateUI();
+</script>
+</body></html>
