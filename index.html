@@ -86,11 +86,12 @@ function addCharacter(group,type,team='imperial',moving=false){
  group.add(kit);
  if(soldierClips.length){const mixer=new THREE.AnimationMixer(model);const wanted=moving?'walk':'idle';const clip=soldierClips.find(c=>c.name.toLowerCase().includes(wanted))||soldierClips[0];mixer.clipAction(clip).play();characterMixers.push(mixer);group.userData.mixer=mixer}
 }
-characterLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Soldier.glb',g=>{
+characterLoader.load('https://raw.githubusercontent.com/mrdoob/three.js/r160/examples/models/gltf/Soldier.glb',g=>{
  soldierAsset=g.scene;soldierClips=g.animations||[];
  for(const t of towers)addCharacter(t.group,t.type,'imperial',false);
  for(const e of enemies)if(!e.heavy)addCharacter(e.group,e.scout?'sniper':'mg','enemy',true);
-},undefined,err=>{soldierAssetError=true;console.error('Official Three.js Soldier.glb failed to load',err)});
+ const h=document.querySelector('#overlay .hint');if(h)h.textContent='士兵模型已加载 · '+soldierClips.length+' 组动画';
+},xhr=>{if(xhr.total)console.info('Soldier model loading',Math.round(xhr.loaded/xhr.total*100)+'%')},err=>{soldierAssetError=true;console.error('Soldier.glb load failed',err);const h=document.querySelector('#overlay .hint');if(h)h.textContent='士兵模型加载失败，请检查网络后刷新';});
 const root=document.getElementById('game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x91a7a0);scene.fog=new THREE.Fog(0x91a7a0,30,75);
 const camera=new THREE.OrthographicCamera(-19,19,13,-13,.1,150);camera.position.set(24,28,24);camera.lookAt(0,0,0);
